@@ -27,11 +27,16 @@ const WebcamCapture = ({
 
   const hasCaptured = useRef(false);
   const stopWebcamRef = useRef(handleStopWebcam);
+  const onCaptureRef = useRef(onCapture);
 
-  // Update ref when handleStopWebcam changes
+  // Update refs when callbacks change
   useEffect(() => {
     stopWebcamRef.current = handleStopWebcam;
   }, [handleStopWebcam]);
+
+  useEffect(() => {
+    onCaptureRef.current = onCapture;
+  }, [onCapture]);
 
   // Cleanup: Stop webcam when component unmounts
   useEffect(() => {
@@ -44,14 +49,14 @@ const WebcamCapture = ({
   }, []); // Empty dependency array - only runs on mount/unmount
 
   useEffect(() => {
-    if (faceDescriptor && capturedImage && onCapture && !hasCaptured.current) {
+    if (faceDescriptor && capturedImage && onCaptureRef.current && !hasCaptured.current) {
       hasCaptured.current = true;
-      onCapture({
+      onCaptureRef.current({
         image: capturedImage,
         descriptor: faceDescriptor,
       });
     }
-  }, [faceDescriptor, capturedImage, onCapture]);
+  }, [faceDescriptor, capturedImage]);
 
   const handleCapture = async () => {
     if (!videoRef.current || !webcamStream) {

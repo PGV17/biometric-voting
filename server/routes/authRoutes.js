@@ -203,7 +203,7 @@ router.post("/register", async (req, res) => {
     return res.status(400).json({ message: "Password must be at least 8 characters" });
   }
   // Basic email validation
-  const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return res.status(400).json({ message: "Invalid email format" });
   }
@@ -322,6 +322,10 @@ router.post("/register", async (req, res) => {
       }
     } catch (error) {
       console.error("Error processing facial data:", error);
+      console.error("Error stack:", error.stack);
+      console.error("Error name:", error.name);
+      console.error("Error message:", error.message);
+      console.error("Error code:", error.code);
 
       // Handle Mongoose validation errors specifically
       if (error.name === "ValidationError") {
@@ -339,7 +343,7 @@ router.post("/register", async (req, res) => {
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      res.status(500).json({ message: "Error processing facial data", error: error.message });
+      res.status(500).json({ message: "Error processing facial data", error: error.message, stack: error.stack, name: error.name, code: error.code });
     }
   } catch (error) {
     logAudit("VOTER_REGISTRATION_FAILURE", {

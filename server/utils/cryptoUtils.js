@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-require('dotenv').config(); // Ensure environment variables are loaded
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') }); // Ensure environment variables are loaded
 
 const ALGORITHM = 'aes-256-cbc';
 const IV_LENGTH = 16; // For AES, this is always 16

@@ -9,6 +9,7 @@ import {
   FaCheckCircle,
 } from "react-icons/fa";
 import { useAuth } from "../../contexts/AuthContext";
+import { handleApiError } from "../../utils/api";
 
 const VoterLogin = () => {
   const navigate = useNavigate();
@@ -55,6 +56,7 @@ const VoterLogin = () => {
       setFacialData(capturedData);
       await handleLogin(capturedData.descriptor);
     } else {
+
       setError("Failed to capture facial data. Please try again.");
     }
   };
@@ -62,6 +64,7 @@ const VoterLogin = () => {
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) {
+
       setError("Please fill in all required fields correctly.");
       return;
     }
@@ -76,11 +79,11 @@ const VoterLogin = () => {
       setCurrentStep(2);
     } catch (error) {
       console.error("Error validating credentials:", error);
-      setError(
-        error.response?.data?.message ||
-          error.message ||
-          "Invalid credentials. Please try again."
-      );
+      setError(handleApiError(error).message || "Invalid credentials. Please try again.");
+
+
+
+
     } finally {
       setValidating(false);
     }
@@ -88,12 +91,13 @@ const VoterLogin = () => {
 
   const handleLogin = async (facialDescriptor) => {
     if (!facialDescriptor) {
+
       setError("Please capture your biometric data first.");
       return;
     }
 
     try {
-      setLoginSuccess(true); // Mark login as successful to hide webcam
+      // Wait for login to succeed before hiding webcam
       await login(
         {
           loginIdentifier,
@@ -103,6 +107,8 @@ const VoterLogin = () => {
         "voter"
       );
 
+
+      setLoginSuccess(true);
       setFormData({
         loginIdentifier: "",
         password: "",
@@ -112,11 +118,11 @@ const VoterLogin = () => {
     } catch (error) {
       console.error("Error during login:", error);
       setLoginSuccess(false); // Reset on error
-      setError(
-        error.response?.data?.message ||
-          error.message ||
-          "An error occurred. Please try again."
-      );
+      setError(handleApiError(error).message || "Invalid credentials. Please try again.");
+
+
+
+
     }
   };
 

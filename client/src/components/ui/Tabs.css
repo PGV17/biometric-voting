@@ -1,0 +1,276 @@
+/* Tabs Component - Twitter/X Style */
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.tabs--full-width .tabs__list {
+  width: 100%;
+}
+
+/* Tab List */
+.tabs__list {
+  display: flex;
+  position: relative;
+  gap: var(--spacing-xs);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.tabs__list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Line variant (Twitter style) */
+.tabs--line .tabs__list {
+  border-bottom: 1px solid var(--color-border-primary);
+  padding-bottom: calc(-1 * var(--spacing-xs));
+  margin-bottom: var(--spacing-xs);
+}
+
+.tabs__indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: var(--radius-full) var(--radius-full) 0 0;
+  background-color: var(--color-accent-blue);
+  transition: transform var(--transition-fast), width var(--transition-fast);
+  will-change: transform, width;
+}
+
+/* Tab Button */
+.tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) var(--spacing-lg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+  position: relative;
+  min-height: 48px;
+}
+
+.tabs__tab:hover:not(.tabs__tab--disabled) {
+  color: var(--color-text-primary);
+  background-color: var(--color-interactive-hover);
+}
+
+.tabs__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  z-index: 1;
+}
+
+/* Active state - line variant */
+.tabs--line .tabs__tab--active {
+  color: var(--color-accent-blue);
+}
+
+.tabs--line .tabs__tab--active:hover {
+  background-color: var(--color-accent-blue-light);
+}
+
+/* Active state - pills variant */
+.tabs--pills .tabs__tab--active {
+  color: var(--color-text-inverse);
+  background-color: var(--color-accent-blue);
+}
+
+.tabs--pills .tabs__tab--active:hover {
+  background-color: var(--color-accent-blue-hover);
+}
+
+/* Active state - underline variant */
+.tabs--underline .tabs__tab {
+  padding-bottom: var(--spacing-md);
+  border-radius: 0;
+  margin-bottom: -1px;
+}
+
+.tabs--underline .tabs__tab--active {
+  color: var(--color-accent-blue);
+  border-bottom: 3px solid var(--color-accent-blue);
+  padding-bottom: calc(var(--spacing-md) - 3px);
+}
+
+/* Disabled */
+.tabs__tab--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tabs__tab--disabled:hover {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+/* Icon */
+.tabs__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tabs__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Badge */
+.tabs__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--spacing-xs);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent-blue);
+  color: var(--color-text-inverse);
+  line-height: 1;
+}
+
+.tabs__tab--active .tabs__badge {
+  background-color: var(--color-text-inverse);
+  color: var(--color-accent-blue);
+}
+
+/* Panel */
+.tabs__panel {
+  animation: fadeIn var(--transition-normal);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Vertical tabs */
+.tabs--vertical {
+  flex-direction: row;
+}
+
+.tabs--vertical .tabs__list {
+  flex-direction: column;
+  border-bottom: none;
+  border-right: 1px solid var(--color-border-primary);
+  padding-right: var(--spacing-xs);
+  margin-right: var(--spacing-md);
+  min-width: 180px;
+}
+
+.tabs--vertical .tabs__indicator {
+  bottom: auto;
+  right: -1px;
+  top: 0;
+  width: 3px;
+  height: auto;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+.tabs--vertical .tabs__tab {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 48px;
+  padding: var(--spacing-md) var(--spacing-lg);
+}
+
+.tabs--vertical.tabs--line .tabs__tab--active {
+  background-color: var(--color-accent-blue-light);
+  color: var(--color-accent-blue);
+}
+
+.tabs--vertical.tabs--pills .tabs__tab--active {
+  background-color: var(--color-accent-blue);
+  color: var(--color-text-inverse);
+}
+
+/* Scroll buttons for overflow */
+.tabs__scroll-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--color-bg-secondary));
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.tabs__scroll-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.tabs__scroll-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.tabs__scroll-btn--left {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background: linear-gradient(90deg, var(--color-bg-secondary), transparent);
+}
+
+.tabs__scroll-btn--right {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  background: linear-gradient(270deg, var(--color-bg-secondary), transparent);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .tabs__tab {
+    padding: var(--spacing-md) var(--spacing-md);
+    font-size: var(--font-size-sm);
+    min-height: 44px;
+  }
+
+  .tabs__icon {
+    display: none;
+  }
+
+  .tabs__label {
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* Animated tab content */
+.tabs__panel-enter {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.tabs__panel-enter-active {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity var(--transition-normal), transform var(--transition-normal);
+}
+
+.tabs__panel-exit {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.tabs__panel-exit-active {
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}

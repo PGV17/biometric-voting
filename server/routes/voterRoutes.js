@@ -60,6 +60,8 @@ router.put('/profile', protect(Voter), async (req, res) => {
       status: 'SUCCESS'
     });
 
+
+
     res.json({
       _id: updatedVoter._id,
       name: updatedVoter.name,
@@ -122,7 +124,7 @@ router.put('/biometrics', protect(Voter), async (req, res) => {
         status: 'SUCCESS'
       });
 
-      res.json({ message: 'Biometrics updated successfully' });
+    res.json({ message: 'Biometrics updated successfully' });
     } catch (error) {
       logAudit('VOTER_BIOMETRICS_UPDATE_FAILURE', {
         userId: voter._id,
@@ -163,6 +165,11 @@ router.get('/elections/:id', protect(Voter), async (req, res) => {
       return res.status(403).json({ message: 'You do not have permission to view this election' });
     }
 
+    const currentVoter = await Voter.findById(req.user._id).select('votedElections');
+    const hasVoted = currentVoter
+      ? currentVoter.votedElections.some((id) => id.toString() === election._id.toString())
+      : false;
+
     // Log the election view
     logAudit('ELECTION_VIEW', {
       userId: req.user._id,
@@ -171,6 +178,8 @@ router.get('/elections/:id', protect(Voter), async (req, res) => {
       ipAddress: req.ip,
       status: 'SUCCESS'
     });
+
+
 
     res.json({
       _id: election._id,
@@ -181,7 +190,8 @@ router.get('/elections/:id', protect(Voter), async (req, res) => {
       status: election.status,
       isPublic: election.isPublic,
       totalVotes: election.totalVotes,
-      candidates: election.candidates
+      candidates: election.candidates,
+      hasVoted
     });
   } catch (error) {
     logAudit('ELECTION_VIEW_FAILURE', {

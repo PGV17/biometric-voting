@@ -8,7 +8,7 @@ import {
   FaExclamationCircle,
   FaCheckCircle,
 } from "react-icons/fa";
-import { registerVoter } from "../../utils/api";
+import { registerVoter, handleApiError } from "../../utils/api";
 
 const VoterRegistration = () => {
   const navigate = useNavigate();
@@ -44,8 +44,8 @@ const VoterRegistration = () => {
     }
     if (!password) {
       errors.password = "Password is required";
-    } else if (password.length < 6) {
-      errors.password = "Password must be at least 6 characters";
+    } else if (password.length < 8) {
+      errors.password = "Password must be at least 8 characters";
     }
     if (!confirmPassword) {
       errors.confirmPassword = "Please confirm your password";
@@ -91,12 +91,17 @@ const VoterRegistration = () => {
 
     try {
       const registrationData = {
-        ...formData,
+        name,
+        nationalID,
+        contactInfo,
+        email,
+        password,
         facialData: facialDescriptor,
       };
 
-      setRegistrationSuccess(true); // Mark registration as successful to hide webcam
-      const response = await registerVoter(registrationData);
+      // Wait for registration to succeed before hiding webcam
+      await registerVoter(registrationData);
+      setRegistrationSuccess(true);
 
       setFormData({
         name: "",
@@ -107,15 +112,15 @@ const VoterRegistration = () => {
         confirmPassword: "",
       });
       setFacialData(null);
-      navigate("/login");
+      setTimeout(() => navigate("/login"), 1200);
     } catch (error) {
       console.error("Error during registration:", error);
       setRegistrationSuccess(false); // Reset on error
-      setError(
-        error.response?.data?.message ||
-          error.message ||
-          "An error occurred. Please try again."
-      );
+      setError(handleApiError(error).message);
+
+
+
+
     } finally {
       setIsLoading(false);
     }

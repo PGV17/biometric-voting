@@ -25,7 +25,7 @@ const voterSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
     // Basic email validation, consider using a more robust validator like 'validator' package
-    match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please fill a valid email address']
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please fill a valid email address']
   },
   passwordHash: {
     type: String,

@@ -5,7 +5,7 @@ import styles from './VotingPage.module.css';
 import { FaVoteYea, FaExclamationCircle, FaCheckCircle, FaArrowLeft } from 'react-icons/fa';
 
 const ElectionVotingPage = () => {
-  const { electionId } = useParams();
+  const { id: electionId } = useParams();
   const navigate = useNavigate();
   const [election, setElection] = useState(null);
   const [selectedCandidate, setSelectedCandidate] = useState(null);

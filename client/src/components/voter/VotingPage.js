@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getElections } from '../../utils/api';
+import { getElections, tokenUtils } from '../../utils/api';
 import styles from './VotingPage.module.css';
 import { FaVoteYea, FaExclamationCircle, FaCheckCircle } from 'react-icons/fa';
 
@@ -17,7 +17,7 @@ const VotingPage = () => {
   const fetchElections = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('voterToken');
+      const { accessToken: token } = tokenUtils.getVoterTokens();
       if (!token) {
         navigate('/login');
         setLoading(false);
@@ -28,7 +28,7 @@ const VotingPage = () => {
       setElections(response.data);
     } catch (err) {
       if (err.response && err.response.status === 401) {
-        localStorage.removeItem('voterToken');
+        tokenUtils.clearVoterTokens();
         navigate('/login');
       } else if (err.response && err.response.data && err.response.data.message) {
         setError(err.response.data.message);
@@ -113,7 +113,7 @@ const VotingPage = () => {
                 ) : (
                   <button
                     className={styles.voteButton}
-                    onClick={() => navigate(`/vote/${election._id}`)}
+                    onClick={() => navigate(`/vote/elections/${election._id}`)}
                   >
                     Vote Now
                   </button>

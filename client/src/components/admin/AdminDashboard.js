@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { getAdminStats } from "../../utils/api";
+import { getAdminStats, tokenUtils } from "../../utils/api";
 import styles from "./AdminDashboard.module.css";
 import ElectionManagement from "./ElectionManagement";
 import AuditLogs from "./AuditLogs";
@@ -16,7 +16,7 @@ const AdminDashboard = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const token = localStorage.getItem("adminToken");
+        const { accessToken: token } = tokenUtils.getAdminTokens();
         if (!token) {
           navigate("/admin/login");
           return;
@@ -26,7 +26,7 @@ const AdminDashboard = () => {
         setStats(response.data);
       } catch (err) {
         if (err.response && err.response.status === 401) {
-          localStorage.removeItem("adminToken");
+          tokenUtils.clearAdminTokens();
           navigate("/admin/login");
         } else if (
           err.response &&

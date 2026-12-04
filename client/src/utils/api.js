@@ -235,15 +235,20 @@ export const handleApiError = (error) => {
   if (error.response) {
     // The request was made and the server responded with a status code
     // that falls out of the range of 2xx
+    const dataMessage =
+      typeof error.response.data === "object" && error.response.data !== null
+        ? error.response.data.message
+        : undefined;
     return {
-      message: error.response.data.message || "An error occurred",
+      message: dataMessage || error.message || "An error occurred",
       status: error.response.status,
       data: error.response.data,
     };
   } else if (error.request) {
     // The request was made but no response was received
     return {
-      message: "No response from server",
+      message:
+        "Cannot connect to server. Please ensure the backend server is running and try again.",
       status: 0,
     };
   } else {
