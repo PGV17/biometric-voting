@@ -32,7 +32,6 @@ services:
   - type: web
     name: bvs-frontend
     env: static
-    region: oregon
     plan: free
     buildCommand: cd client && npm ci && npm run build
     staticPublishPath: ./build
