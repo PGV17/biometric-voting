@@ -10,7 +10,7 @@ services:
     region: oregon
     plan: free
     buildCommand: cd server && npm ci
-    startCommand: node index.js
+    startCommand: cd server && node index.js
     healthCheckPath: /api/hello
     autoDeploy: true
     envVars:
