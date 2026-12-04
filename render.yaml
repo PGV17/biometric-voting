@@ -22,11 +22,7 @@ services:
       # - MONGODB_URI (from MongoDB Atlas)
       # - JWT_SECRET (generate with: openssl rand -hex 32)
       # - BIOMETRIC_ENCRYPTION_KEY (generate with: openssl rand -hex 32)
-      - key: FRONTEND_URL
-        fromService:
-          name: bvs-frontend
-          type: web
-          property: host
+      # - FRONTEND_URL (add manually after creating static site: https://your-frontend.onrender.com)
 
   # Frontend Static Site (deploy separately as Static Site in dashboard)
   # Blueprint static site support varies - see manual steps below
