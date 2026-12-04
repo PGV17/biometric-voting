@@ -4,6 +4,12 @@ A full-stack electronic voting web application that verifies voter identity usin
 
 ---
 
+## 🌐 Live Website
+
+**https://biometric-voting-app.onrender.com/**
+
+---
+
 ## Tech Stack
 
 - **Frontend**: React 19, React Router v7, face-api.js, react-webcam, Axios
@@ -12,8 +18,6 @@ A full-stack electronic voting web application that verifies voter identity usin
 - **Testing**: Jest, Supertest
 
 ---
-
-
 
 ## Important Scripts & Quick Start
 
@@ -62,15 +66,15 @@ npm start
 | Variable | Description | Example / Default |
 | :--- | :--- | :--- |
 | `PORT` | Express server port | `3000` |
-| `MONGODB_URI` | MongoDB connection URI | `mongodb://localhost:27017/biometric-voting` |
-| `JWT_SECRET` | Secret key for JWT signing | `minimum_32_chars_secret_key` |
-| `BIOMETRIC_ENCRYPTION_KEY` | 32-character key for AES-256-CBC | `32_byte_hex_encryption_key_1234` |
-| `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3001` |
+| `MONGODB_URI` | MongoDB connection URI | `mongodb+srv://user:pass@cluster.mongodb.net/biometric-voting` |
+| `JWT_SECRET` | Secret key for JWT signing | `64_char_hex_string` |
+| `BIOMETRIC_ENCRYPTION_KEY` | 32-byte key for AES-256-CBC | `64_char_hex_string` |
+| `FRONTEND_URL` | Allowed CORS origin | `https://biometric-voting-app.onrender.com` |
 
 ### Frontend (`client/.env`)
 | Variable | Description | Default |
 | :--- | :--- | :--- |
-| `REACT_APP_API_URL` | Backend REST API base URL | `http://localhost:3000/api` |
+| `REACT_APP_API_URL` | Backend REST API base URL | `https://your-backend-api.onrender.com/api` |
 
 ---
 
@@ -82,6 +86,8 @@ npm start
 - `POST /api/auth/login` - Step 2 facial biometric verification & JWT issue
 - `POST /api/auth/admin/register` - Register admin account
 - `POST /api/auth/admin/login` - Admin authentication
+- `POST /api/auth/refresh` - Refresh access token
+- `POST /api/auth/logout` - Logout
 
 ### Voter (`/api/voters`)
 - `GET /api/voters/elections` - List active elections and voted status
@@ -107,5 +113,21 @@ npm start
 biometric-voting-system/
 ├── client/              # React frontend (UI, Webcam, face-api.js models in /public/models)
 ├── server/              # Express backend (API routes, Mongoose models, AES crypto utils)
+├── render.yaml          # Render Blueprint for Infrastructure as Code
 └── README.md
 ```
+
+---
+
+## Security Features
+
+- **JWT Authentication**: 15min access tokens + 7-day refresh tokens with rotation
+- **Biometric Encryption**: AES-256-CBC encryption of facial descriptors
+- **Password Hashing**: bcrypt with cost factor 12
+- **Rate Limiting**: Auth (10/15min), API (100/min), Vote (5/hour)
+- **Security Headers**: Helmet (CSP, HSTS, XSS, Frame protection)
+- **CORS**: Strict origin validation
+- **NoSQL Injection Prevention**: Custom sanitization middleware
+- **Audit Logging**: All critical actions logged with IP and status
+
+---
