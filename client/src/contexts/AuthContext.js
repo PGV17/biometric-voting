@@ -1,13 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loginAdmin, loginVoter, validateVoterCredentials } from '../utils/api';
+import { 
+  loginAdmin, 
+  loginVoter, 
+  validateVoterCredentials,
+  tokenUtils 
+} from '../utils/api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [authState, setAuthState] = useState({
-    voterToken: localStorage.getItem('voterToken'),
-    adminToken: localStorage.getItem('adminToken'),
+    voterAccessToken: localStorage.getItem('voterAccessToken'),
+    voterRefreshToken: localStorage.getItem('voterRefreshToken'),
+    adminAccessToken: localStorage.getItem('adminAccessToken'),
+    adminRefreshToken: localStorage.getItem('adminRefreshToken'),
     user: null,
     loading: true,
     error: null
@@ -18,14 +25,12 @@ export const AuthProvider = ({ children }) => {
     // Initialize auth state
     const initializeAuth = async () => {
       try {
-        const voterToken = localStorage.getItem('voterToken');
-        const adminToken = localStorage.getItem('adminToken');
+        const voterAccessToken = localStorage.getItem('voterAccessToken');
+        const adminAccessToken = localStorage.getItem('adminAccessToken');
 
-        if (voterToken) {
-          // Validate voter token and get user info
+        if (voterAccessToken) {
           setAuthState(prev => ({ ...prev, user: { role: 'voter' }, loading: false }));
-        } else if (adminToken) {
-          // Validate admin token and get user info
+        } else if (adminAccessToken) {
           setAuthState(prev => ({ ...prev, user: { role: 'admin' }, loading: false }));
         } else {
           setAuthState(prev => ({ ...prev, loading: false }));
@@ -46,19 +51,27 @@ export const AuthProvider = ({ children }) => {
       let response;
       if (role === 'admin') {
         response = await loginAdmin(credentials);
-        localStorage.setItem('adminToken', response.data.token);
+        tokenUtils.storeAdminTokens({
+          accessToken: response.data.accessToken,
+          refreshToken: response.data.refreshToken,
+        });
         setAuthState(prev => ({
           ...prev,
-          adminToken: response.data.token,
+          adminAccessToken: response.data.accessToken,
+          adminRefreshToken: response.data.refreshToken,
           user: { role: 'admin' },
           loading: false
         }));
       } else {
         response = await loginVoter(credentials);
-        localStorage.setItem('voterToken', response.data.token);
+        tokenUtils.storeVoterTokens({
+          accessToken: response.data.accessToken,
+          refreshToken: response.data.refreshToken,
+        });
         setAuthState(prev => ({
           ...prev,
-          voterToken: response.data.token,
+          voterAccessToken: response.data.accessToken,
+          voterRefreshToken: response.data.refreshToken,
           user: { role: 'voter' },
           loading: false
         }));
@@ -75,12 +88,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem('voterToken');
-    localStorage.removeItem('adminToken');
+  const logout = async () => {
+    // Clear tokens locally first for immediate UI update
+    tokenUtils.clearVoterTokens();
+    tokenUtils.clearAdminTokens();
     setAuthState({
-      voterToken: null,
-      adminToken: null,
+      voterAccessToken: null,
+      voterRefreshToken: null,
+      adminAccessToken: null,
+      adminRefreshToken: null,
       user: null,
       loading: false,
       error: null

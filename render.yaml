@@ -1,0 +1,63 @@
+# Render Blueprint for Biometric Voting System
+# Deploy with: render blueprint apply render.yaml
+# Or create services manually at dashboard.render.com
+
+services:
+  # Backend API Service
+  - type: web
+    name: bvs-api
+    env: node
+    region: oregon  # Options: oregon, frankfurt, singapore
+    plan: free
+    buildCommand: cd server && npm ci
+    startCommand: node index.js
+    healthCheckPath: /api/hello
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      # Set these in Render Dashboard (secrets):
+      # - MONGODB_URI (from MongoDB Atlas)
+      # - JWT_SECRET (generate with: openssl rand -hex 32)
+      # - BIOMETRIC_ENCRYPTION_KEY (generate with: openssl rand -hex 32)
+      - key: FRONTEND_URL
+        fromService:
+          name: bvs-frontend
+          type: web
+          property: host
+
+  # Frontend Static Site
+  - type: web
+    name: bvs-frontend
+    env: static
+    region: oregon
+    plan: free
+    buildCommand: cd client && npm ci && npm run build
+    staticPublishPath: ./build
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+    envVars:
+      - key: REACT_APP_API_URL
+        fromService:
+          name: bvs-api
+          type: web
+          property: host
+          prefix: "https://"
+          suffix: "/api"

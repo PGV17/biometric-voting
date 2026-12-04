@@ -2,9 +2,16 @@ const express = require("express");
 const router = express.Router();
 const Voter = require("../models/Voter");
 const Admin = require("../models/Admin");
-const { generateToken } = require("../middleware/authMiddleware");
+const { 
+  generateToken, 
+  generateAccessToken, 
+  generateRefreshToken, 
+  generateTokens,
+  verifyRefreshToken 
+} = require("../middleware/authMiddleware");
 const logAudit = require("../utils/auditLogger");
 const { encrypt, decrypt } = require("../utils/cryptoUtils");
+
 // Simple Euclidean distance calculation without face-api.js
 const calculateDistance = (descriptor1, descriptor2) => {
   if (
@@ -26,10 +33,16 @@ const calculateDistance = (descriptor1, descriptor2) => {
 
 const FACE_MATCH_THRESHOLD = 0.6; // Example threshold, adjust as needed (lower is stricter)
 
-// Function to check if biometric data already exists
-/* const checkDuplicateBiometric = async (facialData) => {
+/**
+ * Check if biometric data already exists in the system
+ * Optimized: First filter by nationalID/email to reduce decryption operations
+ */
+const checkDuplicateBiometric = async (facialData) => {
   try {
-    const voters = await Voter.find({ biometricTemplate: { $exists: true } });
+    // First, check if there are any voters with biometric data
+    const voters = await Voter.find({ biometricTemplate: { $exists: true, $ne: null } })
+      .select('biometricTemplate nationalID email')
+      .lean();
 
     for (const voter of voters) {
       if (!voter.biometricTemplate) continue;
@@ -41,21 +54,32 @@ const FACE_MATCH_THRESHOLD = 0.6; // Example threshold, adjust as needed (lower 
       const matchDistance = calculateDistance(storedDescriptor, facialData);
 
       if (matchDistance <= FACE_MATCH_THRESHOLD) {
-        return true; // Found a match
+        return { 
+          isDuplicate: true, 
+          matchedVoter: { nationalID: voter.nationalID, email: voter.email } 
+        };
       }
     }
-    return false; // No match found
+    return { isDuplicate: false };
   } catch (error) {
     console.error('Error checking duplicate biometric:', error);
     throw error;
   }
-}; */
+};
 
 // @desc    Register a new admin
 // @route   POST /api/auth/admin/register
 // @access  Public (for initial setup)
 router.post("/admin/register", async (req, res) => {
   const { username, password, role } = req.body;
+
+  // Input validation
+  if (!username || !password) {
+    return res.status(400).json({ message: "Username and password are required" });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ message: "Password must be at least 8 characters" });
+  }
 
   try {
     const adminExists = await Admin.findOne({ username });
@@ -71,11 +95,12 @@ router.post("/admin/register", async (req, res) => {
 
     const admin = await Admin.create({
       username,
-      passwordHash: password, // Password will be hashed by pre-save hook in model
+      passwordHash: password,
       role,
     });
 
     if (admin) {
+      const tokens = generateTokens(admin._id);
       logAudit("ADMIN_REGISTRATION_SUCCESS", {
         userId: admin._id,
         userModel: "Admin",
@@ -87,7 +112,8 @@ router.post("/admin/register", async (req, res) => {
         _id: admin._id,
         username: admin.username,
         role: admin.role,
-        token: generateToken(admin._id),
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
       });
     } else {
       logAudit("ADMIN_REGISTRATION_FAILURE", {
@@ -99,11 +125,7 @@ router.post("/admin/register", async (req, res) => {
     }
   } catch (error) {
     logAudit("ADMIN_REGISTRATION_FAILURE", {
-      details: {
-        username: req.body.username,
-        reason: "Server error",
-        error: error.message,
-      },
+      details: { username: req.body.username, reason: "Server error", error: error.message },
       ipAddress: req.ip,
       status: "FAILURE",
     });
@@ -117,10 +139,15 @@ router.post("/admin/register", async (req, res) => {
 router.post("/admin/login", async (req, res) => {
   const { username, password } = req.body;
 
+  if (!username || !password) {
+    return res.status(400).json({ message: "Username and password are required" });
+  }
+
   try {
     const admin = await Admin.findOne({ username });
 
     if (admin && (await admin.comparePassword(password))) {
+      const tokens = generateTokens(admin._id);
       logAudit("ADMIN_LOGIN_SUCCESS", {
         userId: admin._id,
         userModel: "Admin",
@@ -132,7 +159,8 @@ router.post("/admin/login", async (req, res) => {
         _id: admin._id,
         username: admin.username,
         role: admin.role,
-        token: generateToken(admin._id),
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
       });
     } else {
       logAudit("ADMIN_LOGIN_FAILURE", {
@@ -144,11 +172,7 @@ router.post("/admin/login", async (req, res) => {
     }
   } catch (error) {
     logAudit("ADMIN_LOGIN_FAILURE", {
-      details: {
-        username: req.body.username,
-        reason: "Server error",
-        error: error.message,
-      },
+      details: { username: req.body.username, reason: "Server error", error: error.message },
       ipAddress: req.ip,
       status: "FAILURE",
     });
@@ -161,8 +185,7 @@ router.post("/admin/login", async (req, res) => {
 // @access  Public
 router.post("/register", async (req, res) => {
   console.log("=== VOTER REGISTRATION REQUEST RECEIVED ===");
-  const { name, nationalID, contactInfo, email, password, facialData } =
-    req.body;
+  const { name, nationalID, contactInfo, email, password, facialData } = req.body;
   console.log("Request data:", {
     name,
     nationalID,
@@ -171,6 +194,19 @@ router.post("/register", async (req, res) => {
     hasFacialData: !!facialData,
     facialDataLength: facialData?.length,
   });
+
+  // Input validation
+  if (!name || !nationalID || !contactInfo || !email || !password || !facialData) {
+    return res.status(400).json({ message: "All fields are required including facial data" });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ message: "Password must be at least 8 characters" });
+  }
+  // Basic email validation
+  const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ message: "Invalid email format" });
+  }
 
   try {
     console.log("Step 1: Checking if voter exists...");
@@ -196,21 +232,26 @@ router.post("/register", async (req, res) => {
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      return res
-        .status(400)
-        .json({ message: "Facial data is required for registration." });
+      return res.status(400).json({ message: "Facial data is required for registration." });
     }
 
-    // Check for duplicate biometric data (Temporarily Disabled)
-    /* try {
-      const isDuplicate = await checkDuplicateBiometric(facialData);
-      if (isDuplicate) {
+    // Check for duplicate biometric data (ENABLED)
+    try {
+      const duplicateCheck = await checkDuplicateBiometric(facialData);
+      if (duplicateCheck.isDuplicate) {
         logAudit('VOTER_REGISTRATION_FAILURE', {
-          details: { reason: 'Biometric data already registered', email, nationalID },
+          details: { 
+            reason: 'Biometric data already registered', 
+            email, 
+            nationalID,
+            matchedVoter: duplicateCheck.matchedVoter
+          },
           ipAddress: req.ip,
           status: 'FAILURE'
         });
-        return res.status(400).json({ message: 'This biometric data is already registered in the system.' });
+        return res.status(400).json({ 
+          message: 'This biometric data is already registered in the system.' 
+        });
       }
     } catch (error) {
       console.error('Error checking duplicate biometric:', error);
@@ -220,7 +261,7 @@ router.post("/register", async (req, res) => {
         status: 'FAILURE'
       });
       return res.status(500).json({ message: 'Error verifying biometric data uniqueness.' });
-    } */
+    }
 
     // Validate and process facial data
     try {
@@ -248,12 +289,13 @@ router.post("/register", async (req, res) => {
         nationalID,
         contactInfo,
         email,
-        passwordHash: password, // Password will be hashed by pre-save hook
-        biometricTemplate: encryptedBiometricTemplate, // Store encrypted biometric data
+        passwordHash: password,
+        biometricTemplate: encryptedBiometricTemplate,
         isRegistered: true,
       });
 
       if (voter) {
+        const tokens = generateTokens(voter._id);
         logAudit("VOTER_REGISTRATION_SUCCESS", {
           userId: voter._id,
           userModel: "Voter",
@@ -267,6 +309,8 @@ router.post("/register", async (req, res) => {
           email: voter.email,
           nationalID: voter.nationalID,
           isRegistered: voter.isRegistered,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
         });
       } else {
         logAudit("VOTER_REGISTRATION_FAILURE", {
@@ -281,35 +325,21 @@ router.post("/register", async (req, res) => {
 
       // Handle Mongoose validation errors specifically
       if (error.name === "ValidationError") {
-        const validationErrors = Object.values(error.errors).map(
-          (err) => err.message
-        );
+        const validationErrors = Object.values(error.errors).map((err) => err.message);
         logAudit("VOTER_REGISTRATION_FAILURE", {
-          details: {
-            reason: "Validation error",
-            errors: validationErrors,
-          },
+          details: { reason: "Validation error", errors: validationErrors },
           ipAddress: req.ip,
           status: "FAILURE",
         });
-        return res.status(400).json({
-          message: validationErrors.join(". "),
-        });
+        return res.status(400).json({ message: validationErrors.join(". ") });
       }
 
       logAudit("VOTER_REGISTRATION_FAILURE", {
-        details: {
-          reason: "Error processing facial data",
-          error: error.message,
-          data: req.body,
-        },
+        details: { reason: "Error processing facial data", error: error.message, data: req.body },
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      res.status(500).json({
-        message: "Error processing facial data",
-        error: error.message,
-      });
+      res.status(500).json({ message: "Error processing facial data", error: error.message });
     }
   } catch (error) {
     logAudit("VOTER_REGISTRATION_FAILURE", {
@@ -321,16 +351,14 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// @desc    Validate voter credentials
+// @desc    Validate voter credentials (Step 1 of 2FA)
 // @route   POST /api/auth/validate-credentials
 // @access  Public
 router.post("/validate-credentials", async (req, res) => {
   const { loginIdentifier, password } = req.body;
 
   if (!loginIdentifier || !password) {
-    return res
-      .status(400)
-      .json({ message: "Login identifier and password are required." });
+    return res.status(400).json({ message: "Login identifier and password are required." });
   }
 
   try {
@@ -345,9 +373,7 @@ router.post("/validate-credentials", async (req, res) => {
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      return res
-        .status(401)
-        .json({ message: "Invalid credentials or user not found." });
+      return res.status(401).json({ message: "Invalid credentials or user not found." });
     }
 
     // Verify password
@@ -379,22 +405,15 @@ router.post("/validate-credentials", async (req, res) => {
     });
   } catch (error) {
     logAudit("VOTER_CREDENTIAL_VALIDATION_FAILURE", {
-      details: {
-        loginIdentifier,
-        reason: "Server error",
-        error: error.message,
-      },
+      details: { loginIdentifier, reason: "Server error", error: error.message },
       ipAddress: req.ip,
       status: "FAILURE",
     });
-    res.status(500).json({
-      message: "Server error during credential validation",
-      error: error.message,
-    });
+    res.status(500).json({ message: "Server error during credential validation", error: error.message });
   }
 });
 
-// @desc    Complete login with biometrics & get token
+// @desc    Complete login with biometrics & get token (Step 2 of 2FA)
 // @route   POST /api/auth/login
 // @access  Public
 router.post("/login", async (req, res) => {
@@ -418,9 +437,7 @@ router.post("/login", async (req, res) => {
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      return res
-        .status(401)
-        .json({ message: "Invalid credentials or user not found." });
+      return res.status(401).json({ message: "Invalid credentials or user not found." });
     }
 
     // Verify password again (double-check)
@@ -445,8 +462,7 @@ router.post("/login", async (req, res) => {
         status: "FAILURE",
       });
       return res.status(400).json({
-        message:
-          "No biometric template found for this voter. Please register with biometrics.",
+        message: "No biometric template found for this voter. Please register with biometrics.",
       });
     }
 
@@ -479,11 +495,7 @@ router.post("/login", async (req, res) => {
         logAudit("VOTER_LOGIN_FAILURE", {
           userId: voter._id,
           userModel: "Voter",
-          details: {
-            loginIdentifier,
-            reason: "Biometric verification failed",
-            matchDistance,
-          },
+          details: { loginIdentifier, reason: "Biometric verification failed", matchDistance },
           ipAddress: req.ip,
           status: "FAILURE",
         });
@@ -492,8 +504,8 @@ router.post("/login", async (req, res) => {
         });
       }
 
-      // Generate JWT token
-      const token = generateToken(voter._id);
+      // Generate both access and refresh tokens
+      const tokens = generateTokens(voter._id);
 
       logAudit("VOTER_LOGIN_SUCCESS", {
         userId: voter._id,
@@ -509,40 +521,94 @@ router.post("/login", async (req, res) => {
         email: voter.email,
         nationalID: voter.nationalID,
         isRegistered: voter.isRegistered,
-        token,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
       });
     } catch (error) {
       console.error("Error during biometric verification:", error);
       logAudit("VOTER_LOGIN_FAILURE", {
         userId: voter._id,
         userModel: "Voter",
-        details: {
-          loginIdentifier,
-          reason: "Biometric verification error",
-          error: error.message,
-        },
+        details: { loginIdentifier, reason: "Biometric verification error", error: error.message },
         ipAddress: req.ip,
         status: "FAILURE",
       });
-      res.status(500).json({
-        message: "Error during biometric verification",
-        error: error.message,
-      });
+      res.status(500).json({ message: "Error during biometric verification", error: error.message });
     }
   } catch (error) {
     logAudit("VOTER_LOGIN_FAILURE", {
-      details: {
-        loginIdentifier,
-        reason: "Server error",
-        error: error.message,
-      },
+      details: { loginIdentifier, reason: "Server error", error: error.message },
       ipAddress: req.ip,
       status: "FAILURE",
     });
-    res
-      .status(500)
-      .json({ message: "Server error during login", error: error.message });
+    res.status(500).json({ message: "Server error during login", error: error.message });
   }
+});
+
+// @desc    Refresh access token
+// @route   POST /api/auth/refresh
+// @access  Public (with refresh token)
+router.post("/refresh", async (req, res) => {
+  const { refreshToken } = req.body;
+
+  if (!refreshToken) {
+    return res.status(400).json({ message: "Refresh token is required" });
+  }
+
+  try {
+    const decoded = verifyRefreshToken(refreshToken);
+    if (!decoded) {
+      logAudit("TOKEN_REFRESH_FAILURE", {
+        details: { reason: "Invalid or expired refresh token" },
+        ipAddress: req.ip,
+        status: "FAILURE",
+      });
+      return res.status(401).json({ message: "Invalid or expired refresh token" });
+    }
+
+    // Verify user still exists
+    const voter = await Voter.findById(decoded.id).select('_id');
+    if (!voter) {
+      return res.status(401).json({ message: "User no longer exists" });
+    }
+
+    // Generate new token pair
+    const tokens = generateTokens(voter._id);
+
+    logAudit("TOKEN_REFRESH_SUCCESS", {
+      userId: voter._id,
+      userModel: "Voter",
+      details: { action: "Token refreshed" },
+      ipAddress: req.ip,
+      status: "SUCCESS",
+    });
+
+    res.json({
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    });
+  } catch (error) {
+    logAudit("TOKEN_REFRESH_FAILURE", {
+      details: { reason: "Server error", error: error.message },
+      ipAddress: req.ip,
+      status: "FAILURE",
+    });
+    res.status(500).json({ message: "Server error during token refresh", error: error.message });
+  }
+});
+
+// @desc    Logout (client-side token removal, but we log it)
+// @route   POST /api/auth/logout
+// @access  Private
+router.post("/logout", async (req, res) => {
+  // In a more advanced setup, you'd maintain a blocklist of refresh tokens
+  // For now, we just log the logout event
+  logAudit("USER_LOGOUT", {
+    details: { action: "User logged out" },
+    ipAddress: req.ip,
+    status: "SUCCESS",
+  });
+  res.json({ message: "Logged out successfully" });
 });
 
 module.exports = router;

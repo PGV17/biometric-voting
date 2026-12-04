@@ -3,6 +3,14 @@ import axios from "axios";
 const API_BASE_URL =
   process.env.REACT_APP_API_URL || "http://localhost:3000/api";
 
+// Token storage keys
+const TOKEN_KEYS = {
+  VOTER_ACCESS: 'voterAccessToken',
+  VOTER_REFRESH: 'voterRefreshToken',
+  ADMIN_ACCESS: 'adminAccessToken',
+  ADMIN_REFRESH: 'adminRefreshToken',
+};
+
 // Create axios instance with default config
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -11,20 +19,103 @@ const api = axios.create({
   },
 });
 
-// Response interceptor for handling errors
+// Helper to get stored tokens
+const getTokens = (isAdmin = false) => {
+  const accessKey = isAdmin ? TOKEN_KEYS.ADMIN_ACCESS : TOKEN_KEYS.VOTER_ACCESS;
+  const refreshKey = isAdmin ? TOKEN_KEYS.ADMIN_REFRESH : TOKEN_KEYS.VOTER_REFRESH;
+  return {
+    accessToken: localStorage.getItem(accessKey),
+    refreshToken: localStorage.getItem(refreshKey),
+  };
+};
+
+// Helper to store tokens
+const storeTokens = (tokens, isAdmin = false) => {
+  const accessKey = isAdmin ? TOKEN_KEYS.ADMIN_ACCESS : TOKEN_KEYS.VOTER_ACCESS;
+  const refreshKey = isAdmin ? TOKEN_KEYS.ADMIN_REFRESH : TOKEN_KEYS.VOTER_REFRESH;
+  if (tokens.accessToken) localStorage.setItem(accessKey, tokens.accessToken);
+  if (tokens.refreshToken) localStorage.setItem(refreshKey, tokens.refreshToken);
+};
+
+// Helper to clear tokens
+const clearTokens = (isAdmin = false) => {
+  const accessKey = isAdmin ? TOKEN_KEYS.ADMIN_ACCESS : TOKEN_KEYS.VOTER_ACCESS;
+  const refreshKey = isAdmin ? TOKEN_KEYS.ADMIN_REFRESH : TOKEN_KEYS.VOTER_REFRESH;
+  localStorage.removeItem(accessKey);
+  localStorage.removeItem(refreshKey);
+};
+
+// Flag to prevent multiple simultaneous refresh attempts
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+// Response interceptor for handling errors and token refresh
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // For auth endpoints, just pass through the error
-    if (error.config.url.startsWith("/auth")) {
+    const originalRequest = error.config;
+    
+    // Don't handle auth endpoints or retry requests
+    if (originalRequest.url?.startsWith("/auth") || originalRequest._retry) {
       return Promise.reject(error);
     }
 
-    // For other endpoints, if we get a 401, clear tokens and redirect to login
+    // Determine if this is an admin request
+    const isAdmin = originalRequest.url?.startsWith("/admins");
+    const { refreshToken } = getTokens(isAdmin);
+
+    // If we get a 401 and have a refresh token, try to refresh
+    if (error.response?.status === 401 && refreshToken && !originalRequest._retry) {
+      if (isRefreshing) {
+        // Wait for the refresh to complete
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        }).then(token => {
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return api(originalRequest);
+        }).catch(err => {
+          return Promise.reject(err);
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+        const { accessToken, refreshToken: newRefreshToken } = response.data;
+        
+        storeTokens({ accessToken, refreshToken: newRefreshToken }, isAdmin);
+        
+        processQueue(null, accessToken);
+        
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        clearTokens(isAdmin);
+        window.location.href = isAdmin ? "/admin/login" : "/login";
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    // For other 401s or if no refresh token, clear and redirect
     if (error.response?.status === 401) {
-      localStorage.removeItem("voterToken");
-      localStorage.removeItem("adminToken");
-      window.location.href = "/login";
+      clearTokens(isAdmin);
+      window.location.href = isAdmin ? "/admin/login" : "/login";
     }
 
     return Promise.reject(error);
@@ -34,22 +125,16 @@ api.interceptors.response.use(
 // Request interceptor for adding auth tokens
 api.interceptors.request.use((config) => {
   // Skip token handling for auth endpoints
-  if (config.url.startsWith("/auth")) {
+  if (config.url?.startsWith("/auth")) {
     return config;
   }
 
   // Check if the request is for admin endpoints
-  if (config.url.startsWith("/admins")) {
-    const adminToken = localStorage.getItem("adminToken");
-    if (adminToken) {
-      config.headers.Authorization = `Bearer ${adminToken}`;
-    }
-  } else {
-    // For voter endpoints
-    const voterToken = localStorage.getItem("voterToken");
-    if (voterToken) {
-      config.headers.Authorization = `Bearer ${voterToken}`;
-    }
+  const isAdmin = config.url?.startsWith("/admins");
+  const { accessToken } = getTokens(isAdmin);
+  
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 });
@@ -63,7 +148,12 @@ export const registerVoter = (voterData) =>
   api.post("/auth/register", voterData);
 export const validateVoterCredentials = (credentials) =>
   api.post("/auth/validate-credentials", credentials);
-export const loginVoter = (credentials) => api.post("/auth/login", credentials);
+export const loginVoter = (credentials) =>
+  api.post("/auth/login", credentials);
+export const refreshToken = (refreshToken) =>
+  api.post("/auth/refresh", { refreshToken });
+export const logout = () =>
+  api.post("/auth/logout");
 
 // Voter APIs
 export const getVoterProfile = () => api.get("/voters/profile");
@@ -129,6 +219,16 @@ export const addCandidate = (electionId, candidateData) =>
   api.post(`/admins/elections/${electionId}/candidates`, candidateData);
 export const updateCandidate = (candidateId, candidateData) =>
   api.put(`/admins/candidates/${candidateId}`, candidateData);
+
+// Token management utilities
+export const tokenUtils = {
+  getVoterTokens: () => getTokens(false),
+  getAdminTokens: () => getTokens(true),
+  storeVoterTokens: (tokens) => storeTokens(tokens, false),
+  storeAdminTokens: (tokens) => storeTokens(tokens, true),
+  clearVoterTokens: () => clearTokens(false),
+  clearAdminTokens: () => clearTokens(true),
+};
 
 // Error handling utility
 export const handleApiError = (error) => {
