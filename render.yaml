@@ -25,13 +25,12 @@ services:
       - key: FRONTEND_URL
         fromService:
           name: bvs-frontend
-          type: web
+          type: static
           property: host
 
   # Frontend Static Site
-  - type: web
+  - type: static
     name: bvs-frontend
-    env: static
     plan: free
     buildCommand: cd client && npm ci && npm run build
     staticPublishPath: ./build
