@@ -209,6 +209,10 @@ export const getVoterDetails = (voterId) => api.get(`/admins/voters/${voterId}`)
 // Election Management APIs
 export const createElection = (electionData) => api.post("/admins/elections", electionData);
 export const getAllElections = () => api.get("/admins/elections");
+export const updateElection = (electionId, electionData) =>
+  api.put(`/admins/elections/${electionId}`, electionData);
+export const deleteElection = (electionId) =>
+  api.delete(`/admins/elections/${electionId}`);
 export const updateElectionStatus = (electionId, status) =>
   api.put(`/admins/elections/${electionId}/status`, { status });
 export const getElectionResults = (electionId) =>
@@ -219,6 +223,8 @@ export const addCandidate = (electionId, candidateData) =>
   api.post(`/admins/elections/${electionId}/candidates`, candidateData);
 export const updateCandidate = (candidateId, candidateData) =>
   api.put(`/admins/candidates/${candidateId}`, candidateData);
+export const deleteCandidate = (candidateId) =>
+  api.delete(`/admins/candidates/${candidateId}`);
 
 // Token management utilities
 export const tokenUtils = {

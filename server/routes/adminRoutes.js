@@ -232,6 +232,86 @@ router.post('/elections', protect(Admin), async (req, res) => {
   }
 });
 
+// @desc    Update an election
+// @route   PUT /api/admins/elections/:id
+// @access  Private (Admin only)
+router.put('/elections/:id', protect(Admin), async (req, res) => {
+  try {
+    const { title, description, startDate, endDate, isPublic, allowedVoterGroups } = req.body;
+    const election = await Election.findById(req.params.id);
+
+    if (!election) {
+      return res.status(404).json({ message: 'Election not found' });
+    }
+
+    if (title !== undefined) election.title = title;
+    if (description !== undefined) election.description = description;
+    if (startDate !== undefined) election.startDate = startDate;
+    if (endDate !== undefined) election.endDate = endDate;
+    if (isPublic !== undefined) election.isPublic = isPublic;
+    if (allowedVoterGroups !== undefined) election.allowedVoterGroups = allowedVoterGroups;
+
+    await election.save();
+
+    logAudit('ELECTION_UPDATE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { electionId: election._id, title: election.title },
+      ipAddress: req.ip,
+      status: 'SUCCESS'
+    });
+
+    res.json(election);
+  } catch (error) {
+    logAudit('ELECTION_UPDATE_FAILURE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { electionId: req.params.id, error: error.message },
+      ipAddress: req.ip,
+      status: 'FAILURE'
+    });
+    res.status(500).json({ message: 'Error updating election', error: error.message });
+  }
+});
+
+// @desc    Delete an election (and its candidates/votes)
+// @route   DELETE /api/admins/elections/:id
+// @access  Private (Admin only)
+router.delete('/elections/:id', protect(Admin), async (req, res) => {
+  try {
+    const election = await Election.findById(req.params.id);
+
+    if (!election) {
+      return res.status(404).json({ message: 'Election not found' });
+    }
+
+    // Remove candidates belonging to this election (and anything referencing them)
+    await Candidate.deleteMany({ election: election._id });
+    // Remove votes cast in this election
+    await Vote.deleteMany({ electionId: election._id });
+    await Election.findByIdAndDelete(election._id);
+
+    logAudit('ELECTION_DELETE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { electionId: req.params.id, title: election.title },
+      ipAddress: req.ip,
+      status: 'SUCCESS'
+    });
+
+    res.json({ message: 'Election deleted successfully', _id: req.params.id });
+  } catch (error) {
+    logAudit('ELECTION_DELETE_FAILURE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { electionId: req.params.id, error: error.message },
+      ipAddress: req.ip,
+      status: 'FAILURE'
+    });
+    res.status(500).json({ message: 'Error deleting election', error: error.message });
+  }
+});
+
 // @desc    Get all elections
 // @route   GET /api/admins/elections
 // @access  Private (Admin only)
@@ -344,6 +424,48 @@ router.put('/candidates/:id', protect(Admin), async (req, res) => {
     res.json(candidate);
   } catch (error) {
     res.status(500).json({ message: 'Error updating candidate', error: error.message });
+  }
+});
+
+// @desc    Delete a candidate
+// @route   DELETE /api/admins/candidates/:id
+// @access  Private (Admin only)
+router.delete('/candidates/:id', protect(Admin), async (req, res) => {
+  try {
+    const candidate = await Candidate.findById(req.params.id);
+
+    if (!candidate) {
+      return res.status(404).json({ message: 'Candidate not found' });
+    }
+
+    // Remove the candidate reference from its election
+    await Election.updateOne(
+      { _id: candidate.election },
+      { $pull: { candidates: candidate._id } }
+    );
+
+    // Remove any votes that referenced this candidate
+    await Vote.deleteMany({ candidateId: candidate._id });
+    await Candidate.findByIdAndDelete(candidate._id);
+
+    logAudit('CANDIDATE_DELETE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { candidateId: req.params.id, electionId: candidate.election },
+      ipAddress: req.ip,
+      status: 'SUCCESS'
+    });
+
+    res.json({ message: 'Candidate deleted successfully', _id: req.params.id });
+  } catch (error) {
+    logAudit('CANDIDATE_DELETE_FAILURE', {
+      userId: req.user._id,
+      userModel: 'Admin',
+      details: { candidateId: req.params.id, error: error.message },
+      ipAddress: req.ip,
+      status: 'FAILURE'
+    });
+    res.status(500).json({ message: 'Error deleting candidate', error: error.message });
   }
 });
 

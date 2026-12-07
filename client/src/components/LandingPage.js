@@ -28,9 +28,6 @@ const LandingPage = () => {
   return (
     <div className={styles.landingPage}>
       <nav className={styles.topNav}>
-        <Link to="/" className={styles.brand}>
-          {APP_NAME}
-        </Link>
         <div className={styles.topNavLinks}>
           <Link to="/login" className={styles.navLink}>
             Voter Login

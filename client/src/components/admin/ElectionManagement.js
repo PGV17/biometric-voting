@@ -2,125 +2,254 @@ import React, { useState, useEffect } from "react";
 import {
   createElection,
   getAllElections,
+  updateElection,
+  deleteElection,
   updateElectionStatus,
   getElectionResults,
   addCandidate,
   updateCandidate,
-  handleApiError,
+  deleteCandidate,
 } from "../../utils/api";
 import styles from "./AdminDashboard.module.css";
 import {
   FaVoteYea,
   FaUserPlus,
   FaExclamationCircle,
-  FaTimes,
+  FaEdit,
+  FaTrash,
+  FaChartBar,
 } from "react-icons/fa";
 import Modal from "../common/Modal";
+
+const emptyElectionForm = {
+  title: "",
+  description: "",
+  startDate: "",
+  endDate: "",
+  isPublic: true,
+  allowedVoterGroups: [],
+};
+
+const emptyCandidateForm = {
+  name: "",
+  description: "",
+  party: "",
+};
+
+// Convert an ISO date string to the value format expected by <input type="datetime-local" />
+const toLocalInput = (dateStr) => {
+  const d = new Date(dateStr);
+  if (!dateStr || isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+};
+
+const getErrorMessage = (err, fallback) =>
+  (err && err.response && err.response.data && err.response.data.message) ||
+  fallback;
 
 const ElectionManagement = () => {
   const [elections, setElections] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
   const [selectedElection, setSelectedElection] = useState(null);
-  const [showNewElectionForm, setShowNewElectionForm] = useState(false);
-  const [showNewCandidateForm, setShowNewCandidateForm] = useState(false);
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    startDate: "",
-    endDate: "",
-    isPublic: true,
-    allowedVoterGroups: [],
-  });
-  const [candidateData, setCandidateData] = useState({
-    name: "",
-    description: "",
-    party: "",
-  });
+  const [editingCandidate, setEditingCandidate] = useState(null);
+  const [results, setResults] = useState(null);
+
+  const [showElectionForm, setShowElectionForm] = useState(false);
+  const [editingElectionId, setEditingElectionId] = useState(null);
+  const [showCandidateForm, setShowCandidateForm] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+
+  const [formData, setFormData] = useState(emptyElectionForm);
+  const [candidateData, setCandidateData] = useState(emptyCandidateForm);
 
   useEffect(() => {
-    fetchElections();
+    fetchElections(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchElections = async () => {
-    setLoading(true);
+  const fetchElections = async (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
     try {
       const response = await getAllElections();
-      setElections(response.data);
+      setElections(response.data || []);
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Failed to fetch elections");
-      }
+      setError(getErrorMessage(err, "Failed to fetch elections"));
       console.error("Error fetching elections:", err);
+    } finally {
+      if (showSkeleton) setLoading(false);
     }
-    setLoading(false);
+  };
+
+  const clearMessages = () => {
+    setError("");
+    setNotice("");
+  };
+
+  const openCreateElection = () => {
+    clearMessages();
+    setEditingElectionId(null);
+    setFormData(emptyElectionForm);
+    setShowElectionForm(true);
+  };
+
+  const openEditElection = (election) => {
+    clearMessages();
+    setEditingElectionId(election._id);
+    setFormData({
+      title: election.title || "",
+      description: election.description || "",
+      startDate: toLocalInput(election.startDate),
+      endDate: toLocalInput(election.endDate),
+      isPublic: election.isPublic !== false,
+      allowedVoterGroups: election.allowedVoterGroups || [],
+    });
+    setShowElectionForm(true);
+  };
+
+  const closeElectionForm = () => {
+    setShowElectionForm(false);
+    setEditingElectionId(null);
+    setFormData(emptyElectionForm);
   };
 
   const handleElectionSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    clearMessages();
+    setSubmitting(true);
     try {
-      await createElection(formData);
-      setShowNewElectionForm(false);
-      setFormData({
-        title: "",
-        description: "",
-        startDate: "",
-        endDate: "",
-        isPublic: true,
-        allowedVoterGroups: [],
-      });
+      if (editingElectionId) {
+        await updateElection(editingElectionId, formData);
+        setNotice("Election updated successfully.");
+      } else {
+        await createElection(formData);
+        setNotice("Election created successfully.");
+      }
+      closeElectionForm();
       await fetchElections();
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Failed to create election");
-      }
-      console.error("Error creating election:", err);
+      setError(getErrorMessage(err, "Failed to save election"));
+      console.error("Error saving election:", err);
+    } finally {
+      setSubmitting(false);
     }
-    setLoading(false);
+  };
+
+  const openAddCandidate = (election) => {
+    clearMessages();
+    setSelectedElection(election);
+    setEditingCandidate(null);
+    setCandidateData(emptyCandidateForm);
+    setShowCandidateForm(true);
+  };
+
+  const openEditCandidate = (election, candidate) => {
+    clearMessages();
+    setSelectedElection(election);
+    setEditingCandidate(candidate);
+    setCandidateData({
+      name: candidate.name || "",
+      description: candidate.description || "",
+      party: candidate.party || "",
+    });
+    setShowCandidateForm(true);
+  };
+
+  const closeCandidateForm = () => {
+    setShowCandidateForm(false);
+    setSelectedElection(null);
+    setEditingCandidate(null);
+    setCandidateData(emptyCandidateForm);
   };
 
   const handleCandidateSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    clearMessages();
+    setSubmitting(true);
     try {
-      await addCandidate(selectedElection._id, candidateData);
-      setShowNewCandidateForm(false);
-      setCandidateData({
-        name: "",
-        description: "",
-        party: "",
-      });
+      if (editingCandidate) {
+        await updateCandidate(editingCandidate._id, candidateData);
+        setNotice("Candidate updated successfully.");
+      } else {
+        await addCandidate(selectedElection._id, candidateData);
+        setNotice("Candidate added successfully.");
+      }
+      closeCandidateForm();
       await fetchElections();
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Failed to add candidate");
-      }
-      console.error("Error adding candidate:", err);
+      setError(getErrorMessage(err, "Failed to save candidate"));
+      console.error("Error saving candidate:", err);
+    } finally {
+      setSubmitting(false);
     }
-    setLoading(false);
+  };
+
+  const handleDeleteCandidate = async (candidate) => {
+    if (
+      !window.confirm(
+        `Delete candidate "${candidate.name}"? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    clearMessages();
+    try {
+      await deleteCandidate(candidate._id);
+      setNotice("Candidate deleted successfully.");
+      await fetchElections();
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to delete candidate"));
+      console.error("Error deleting candidate:", err);
+    }
+  };
+
+  const handleDeleteElection = async (election) => {
+    if (
+      !window.confirm(
+        `Delete election "${election.title}"? Its candidates and votes will also be removed. This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    clearMessages();
+    try {
+      await deleteElection(election._id);
+      setNotice("Election deleted successfully.");
+      await fetchElections();
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to delete election"));
+      console.error("Error deleting election:", err);
+    }
   };
 
   const handleStatusChange = async (electionId, newStatus) => {
-    setLoading(true);
+    clearMessages();
     try {
       await updateElectionStatus(electionId, newStatus);
+      setNotice(`Election status changed to "${newStatus}".`);
       await fetchElections();
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Failed to update election status");
-      }
+      setError(getErrorMessage(err, "Failed to update election status"));
       console.error("Error updating election status:", err);
     }
-    setLoading(false);
+  };
+
+  const handleViewResults = async (election) => {
+    clearMessages();
+    try {
+      const response = await getElectionResults(election._id);
+      setResults(response.data);
+      setShowResults(true);
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to load election results"));
+      console.error("Error loading results:", err);
+    }
   };
 
   const LoadingSkeleton = () => (
@@ -154,14 +283,6 @@ const ElectionManagement = () => {
                 className={`${styles.skeletonText} ${styles.loadingSkeleton}`}
               />
             </div>
-            <div className={styles.electionActions}>
-              <div
-                className={`${styles.skeletonButton} ${styles.loadingSkeleton}`}
-              />
-              <div
-                className={`${styles.skeletonButton} ${styles.loadingSkeleton}`}
-              />
-            </div>
           </div>
         ))}
       </div>
@@ -175,22 +296,24 @@ const ElectionManagement = () => {
   return (
     <div className={styles.section}>
       <h3>Election Management</h3>
+
       {error && (
         <p className={`${styles.message} ${styles.errorMessage}`}>{error}</p>
       )}
+      {notice && (
+        <p className={`${styles.message} ${styles.successMessage}`}>{notice}</p>
+      )}
 
-      <button
-        className={styles.actionButton}
-        onClick={() => setShowNewElectionForm(true)}
-      >
+      <button className={styles.actionButton} onClick={openCreateElection}>
         Create New Election
       </button>
 
-      {showNewElectionForm && (
+      {/* Create / Edit Election Modal */}
+      {showElectionForm && (
         <Modal
-          isOpen={showNewElectionForm}
-          onClose={() => setShowNewElectionForm(false)}
-          title="Create New Election"
+          isOpen={showElectionForm}
+          onClose={closeElectionForm}
+          title={editingElectionId ? "Edit Election" : "Create New Election"}
         >
           {error && (
             <div className={styles.alert}>
@@ -277,14 +400,26 @@ const ElectionManagement = () => {
             <div className={styles.formActions}>
               <button
                 type="submit"
-                className={`${styles.button} ${loading ? styles.loading : ""}`}
-                disabled={loading}
+                className={`${styles.button} ${
+                  submitting ? styles.loading : ""
+                }`}
+                disabled={submitting}
               >
-                {loading ? (
+                {submitting ? (
                   <span className={styles.loadingSpinner}></span>
+                ) : editingElectionId ? (
+                  "Save Changes"
                 ) : (
                   "Create Election"
                 )}
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryActionButton}
+                onClick={closeElectionForm}
+                disabled={submitting}
+              >
+                Cancel
               </button>
             </div>
           </form>
@@ -310,15 +445,23 @@ const ElectionManagement = () => {
               <div className={styles.electionDetails}>
                 <p>
                   <strong>Status:</strong>
-                  <span>{election.status}</span>
+                  <span className={styles.statusBadge}>{election.status}</span>
                 </p>
                 <p>
                   <strong>Start:</strong>
-                  <span>{new Date(election.startDate).toLocaleString()}</span>
+                  <span>
+                    {election.startDate
+                      ? new Date(election.startDate).toLocaleString()
+                      : "—"}
+                  </span>
                 </p>
                 <p>
                   <strong>End:</strong>
-                  <span>{new Date(election.endDate).toLocaleString()}</span>
+                  <span>
+                    {election.endDate
+                      ? new Date(election.endDate).toLocaleString()
+                      : "—"}
+                  </span>
                 </p>
                 <p>
                   <strong>Total Votes:</strong>
@@ -333,6 +476,7 @@ const ElectionManagement = () => {
                     handleStatusChange(election._id, e.target.value)
                   }
                   className={styles.statusSelect}
+                  aria-label="Election status"
                 >
                   <option value="draft">Draft</option>
                   <option value="active">Active</option>
@@ -342,12 +486,27 @@ const ElectionManagement = () => {
 
                 <button
                   className={styles.actionButton}
-                  onClick={() => {
-                    setSelectedElection(election);
-                    setShowNewCandidateForm(true);
-                  }}
+                  onClick={() => openAddCandidate(election)}
                 >
-                  Add Candidate
+                  <FaUserPlus /> Add Candidate
+                </button>
+                <button
+                  className={styles.secondaryActionButton}
+                  onClick={() => handleViewResults(election)}
+                >
+                  <FaChartBar /> View Results
+                </button>
+                <button
+                  className={styles.secondaryActionButton}
+                  onClick={() => openEditElection(election)}
+                >
+                  <FaEdit /> Edit
+                </button>
+                <button
+                  className={styles.dangerButton}
+                  onClick={() => handleDeleteElection(election)}
+                >
+                  <FaTrash /> Delete
                 </button>
               </div>
             </div>
@@ -363,10 +522,28 @@ const ElectionManagement = () => {
                     <div key={candidate._id} className={styles.candidateCard}>
                       <div className={styles.candidateInfo}>
                         <h5>{candidate.name}</h5>
-                        <p>{candidate.party}</p>
+                        <p>{candidate.party || "Independent"}</p>
                       </div>
                       <div className={styles.candidateVotes}>
                         {candidate.voteCount}
+                      </div>
+                      <div className={styles.candidateActions}>
+                        <button
+                          className={styles.candidateActionBtn}
+                          title="Edit candidate"
+                          aria-label={`Edit candidate ${candidate.name}`}
+                          onClick={() => openEditCandidate(election, candidate)}
+                        >
+                          <FaEdit />
+                        </button>
+                        <button
+                          className={`${styles.candidateActionBtn} ${styles.candidateActionBtnDanger}`}
+                          title="Delete candidate"
+                          aria-label={`Delete candidate ${candidate.name}`}
+                          onClick={() => handleDeleteCandidate(candidate)}
+                        >
+                          <FaTrash />
+                        </button>
                       </div>
                     </div>
                   ))
@@ -385,14 +562,16 @@ const ElectionManagement = () => {
         ))}
       </div>
 
-      {showNewCandidateForm && selectedElection && (
+      {/* Add / Edit Candidate Modal */}
+      {showCandidateForm && selectedElection && (
         <Modal
-          isOpen={showNewCandidateForm}
-          onClose={() => {
-            setShowNewCandidateForm(false);
-            setSelectedElection(null);
-          }}
-          title={`Add Candidate to ${selectedElection.title}`}
+          isOpen={showCandidateForm}
+          onClose={closeCandidateForm}
+          title={
+            editingCandidate
+              ? `Edit Candidate in ${selectedElection.title}`
+              : `Add Candidate to ${selectedElection.title}`
+          }
         >
           {error && (
             <div className={styles.alert}>
@@ -457,17 +636,70 @@ const ElectionManagement = () => {
             <div className={styles.formActions}>
               <button
                 type="submit"
-                className={`${styles.button} ${loading ? styles.loading : ""}`}
-                disabled={loading}
+                className={`${styles.button} ${
+                  submitting ? styles.loading : ""
+                }`}
+                disabled={submitting}
               >
-                {loading ? (
+                {submitting ? (
                   <span className={styles.loadingSpinner}></span>
+                ) : editingCandidate ? (
+                  "Save Changes"
                 ) : (
                   "Add Candidate"
                 )}
               </button>
+              <button
+                type="button"
+                className={styles.secondaryActionButton}
+                onClick={closeCandidateForm}
+                disabled={submitting}
+              >
+                Cancel
+              </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* Results Modal */}
+      {showResults && results && (
+        <Modal
+          isOpen={showResults}
+          onClose={() => {
+            setShowResults(false);
+            setResults(null);
+          }}
+          title={`Results — ${results.title}`}
+        >
+          <p className={styles.resultsSummary}>
+            Total votes cast: <strong>{results.totalVotes}</strong>
+          </p>
+          {results.candidates && results.candidates.length > 0 ? (
+            <div className={styles.resultsList}>
+              {results.candidates.map((c, idx) => (
+                <div key={idx} className={styles.resultRow}>
+                  <div className={styles.resultHeader}>
+                    <span className={styles.resultName}>
+                      {c.name}
+                      {c.party ? ` (${c.party})` : ""}
+                    </span>
+                    <span className={styles.resultCount}>
+                      {c.votes} vote{c.votes === 1 ? "" : "s"} · {c.percentage}%
+                    </span>
+                  </div>
+                  <div className={styles.resultBarTrack}>
+                    <div
+                      className={styles.resultBarFill}
+                      style={{ width: `${Math.min(Number(c.percentage), 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.message}>No candidates to display.</p>
+          )}
         </Modal>
       )}
     </div>

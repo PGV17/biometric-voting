@@ -18,21 +18,8 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 20px clamp(20px, 5vw, 60px);
-}
-
-.brand {
-  font-size: 1.25rem;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-surface);
-  text-decoration: none;
-  letter-spacing: 0.02em;
-}
-
-.brand:hover {
-  color: var(--color-surface);
-  text-decoration: none;
 }
 
 .topNavLinks {
