@@ -18,11 +18,16 @@ services:
         value: production
       - key: PORT
         value: "3000"
-      # Set these in Render Dashboard (secrets):
-      # - MONGODB_URI (from MongoDB Atlas)
-      # - JWT_SECRET (generate with: openssl rand -hex 32)
-      # - BIOMETRIC_ENCRYPTION_KEY (generate with: openssl rand -hex 32)
-      # - FRONTEND_URL (add manually after creating static site: https://your-frontend.onrender.com)
+      - key: FRONTEND_URL
+        value: https://biometric-voting-app.onrender.com
+      # Secrets: set these in Render Dashboard (Environment tab),
+      # or Render will prompt for them on Blueprint sync (sync: false).
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: BIOMETRIC_ENCRYPTION_KEY
+        sync: false
 
   # Frontend Static Site (deploy separately as Static Site in dashboard)
   # NOTE: Set "Root Directory" = client, then use:
@@ -58,5 +63,6 @@ services:
     envVars:
       - key: CI
         value: "false"
-      # Set REACT_APP_API_URL in the Render dashboard to your backend, e.g.
-      # https://bvs-api.onrender.com/api
+      # Backend API base URL (baked into the build).
+      - key: REACT_APP_API_URL
+        value: https://bvs-api-ysry.onrender.com/api
