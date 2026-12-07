@@ -35,7 +35,7 @@ services:
   # do NOT fail the production build (otherwise Render keeps the old deploy).
   - type: web
     runtime: static
-    name: bvs-frontend
+    name: biometric-voting-app
     buildCommand: cd client && npm ci && npm run build
     staticPublishPath: ./client/build
     routes:
