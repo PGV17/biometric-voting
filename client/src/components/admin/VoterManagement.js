@@ -9,7 +9,7 @@ const VoterManagement = () => {
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalVoters, setTotalVoters] = useState(0);
+  const [, setTotalVoters] = useState(0);
   const [votersPerPage] = useState(10);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState("registrationDate");

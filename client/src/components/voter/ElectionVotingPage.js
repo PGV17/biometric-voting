@@ -16,6 +16,7 @@ const ElectionVotingPage = () => {
 
   useEffect(() => {
     fetchElection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [electionId]);
 
   const fetchElection = async () => {

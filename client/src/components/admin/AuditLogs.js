@@ -13,7 +13,7 @@ const AuditLogs = () => {
   const [filterType, setFilterType] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalLogs, setTotalLogs] = useState(0);
+  const [, setTotalLogs] = useState(0);
   const [logsPerPage] = useState(10);
   const [auditLogTypes, setAuditLogTypes] = useState([]);
   const [error, setError] = useState("");

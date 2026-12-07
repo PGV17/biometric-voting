@@ -25,34 +25,38 @@ services:
       # - FRONTEND_URL (add manually after creating static site: https://your-frontend.onrender.com)
 
   # Frontend Static Site (deploy separately as Static Site in dashboard)
-  # Blueprint static site support varies - see manual steps below
-  # - type: static
-  #   name: bvs-frontend
-  #   plan: free
-  #   buildCommand: cd client && npm ci && npm run build
-  #   staticPublishPath: ./build
-  #   routes:
-  #     - type: rewrite
-  #       source: /*
-  #       destination: /index.html
-  #   headers:
-  #     - path: /*
-  #       name: X-Frame-Options
-  #       value: DENY
-  #     - path: /*
-  #       name: X-Content-Type-Options
-  #       value: nosniff
-  #     - path: /*
-  #       name: Referrer-Policy
-  #       value: strict-origin-when-cross-origin
-  #     - path: /*
-  #       name: Permissions-Policy
-  #       value: camera=(), microphone=(), geolocation=()
-  #   envVars:
-  #     - key: REACT_APP_API_URL
-  #       fromService:
-  #         name: bvs-api
-  #         type: web
-  #         property: host
-  #         prefix: "https://"
-  #         suffix: "/api"
+  # NOTE: Set "Root Directory" = client, then use:
+  #   Build Command:    npm ci && npm run build
+  #   Publish Directory: build
+  # Or leave Root Directory empty (repo root) and use:
+  #   Build Command:    cd client && npm ci && npm run build
+  #   Publish Directory: client/build
+  # The client build script forces CI=false so ESLint/face-api warnings
+  # do NOT fail the production build (otherwise Render keeps the old deploy).
+  - type: static
+    name: bvs-frontend
+    plan: free
+    buildCommand: cd client && npm ci && npm run build
+    staticPublishPath: ./client/build
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(self), microphone=(self), geolocation=()
+    envVars:
+      - key: CI
+        value: "false"
+      # Set REACT_APP_API_URL in the Render dashboard to your backend, e.g.
+      # https://bvs-api.onrender.com/api

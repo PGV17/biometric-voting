@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { SidebarItem, SidebarGroup, SidebarCollapseBtn } from './SidebarItems';
+import { SidebarItem, SidebarCollapseBtn } from './SidebarItems';
 import './Sidebar.css';
 
 const navigation = [
@@ -166,7 +166,7 @@ const Sidebar = ({ user, onLogout, collapsed = false, onToggleCollapse }) => {
 
       {/* Navigation */}
       <nav className="sidebar__nav" aria-label={isAdmin ? 'Admin navigation' : 'Voter navigation'}>
-        <ul className="sidebar__list" role="list">
+        <ul className="sidebar__list">
           {navItems.map((item) => (
             <SidebarItem
               key={item.id}

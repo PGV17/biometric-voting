@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import Button from '../ui/Button';
 import './Header.css';
 
 const Header = ({ 
@@ -108,11 +107,10 @@ const Header = ({
             autoComplete="off"
             aria-autocomplete="list"
             aria-controls="search-results"
-            aria-expanded={showSearchResults && searchQuery.length > 0}
           />
           {showSearchResults && searchQuery && (
             <div id="search-results" className="header__search-results" role="listbox">
-              <div className="header__search-result" role="option">
+              <div className="header__search-result" role="option" aria-selected="false">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
