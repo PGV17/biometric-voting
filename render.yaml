@@ -6,7 +6,7 @@ services:
   # Backend API Service
   - type: web
     name: bvs-api
-    env: node
+    runtime: node
     region: oregon
     plan: free
     buildCommand: cd server && npm ci
@@ -33,9 +33,9 @@ services:
   #   Publish Directory: client/build
   # The client build script forces CI=false so ESLint/face-api warnings
   # do NOT fail the production build (otherwise Render keeps the old deploy).
-  - type: static
+  - type: web
+    runtime: static
     name: bvs-frontend
-    plan: free
     buildCommand: cd client && npm ci && npm run build
     staticPublishPath: ./client/build
     routes:
