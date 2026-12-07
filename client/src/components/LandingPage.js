@@ -27,6 +27,23 @@ const LandingPage = () => {
 
   return (
     <div className={styles.landingPage}>
+      <nav className={styles.topNav}>
+        <Link to="/" className={styles.brand}>
+          {APP_NAME}
+        </Link>
+        <div className={styles.topNavLinks}>
+          <Link to="/login" className={styles.navLink}>
+            Voter Login
+          </Link>
+          <Link to="/register" className={styles.navLink}>
+            Register
+          </Link>
+          <Link to="/admin/login" className={styles.adminButton}>
+            Admin Login
+          </Link>
+        </div>
+      </nav>
+
       <section className={styles.hero} ref={heroRef}>
         <div className={styles.heroBackground}>
           <div className={styles.heroGradient}></div>
@@ -48,6 +65,9 @@ const LandingPage = () => {
               </Link>
               <Link to="/login" className={styles.secondaryButton}>
                 <span>Sign In to Vote</span>
+              </Link>
+              <Link to="/admin/login" className={styles.tertiaryButton}>
+                <span>Admin Login</span>
               </Link>
             </div>
           </div>
@@ -120,6 +140,9 @@ const LandingPage = () => {
               </Link>
               <Link to="/login" className={styles.secondaryButton}>
                 <span>Sign In</span>
+              </Link>
+              <Link to="/admin/login" className={styles.secondaryButton}>
+                <span>Admin Login</span>
               </Link>
             </div>
           </div>
